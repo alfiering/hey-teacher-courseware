@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from common.slides_prompt import list_subjects
 from web.project_store import ProjectStore
-from web.canva_client import CanvaClient, CanvaError, KeychainStore
+from web.canva_client import CanvaClient, CanvaError, SECRET_STORE_ERROR, secret_store
 from web.canva_tasks import CanvaTasks, DeckFlow
 from web.canva_coordinator import CanvaCoordinator, deck_overview
 from web.courseware_files import audit_courseware
@@ -202,7 +202,7 @@ def save_lesson_docx(store, project, text):
     from docx.shared import Pt
     doc = Document()
     style = doc.styles['Normal']
-    style.font.name = 'PingFang SC'
+    style.font.name = 'Microsoft YaHei' if sys.platform == 'win32' else 'PingFang SC'
     style.font.size = Pt(11)
     doc.add_heading(project['metadata']['title'] + ' 教案', level=1)
     for line in str(text).splitlines():
@@ -399,10 +399,10 @@ def prepare_deck(store, project, asset_id, audits_root):
 
 def fix_deck_fonts(store, project_id, asset_id, font=None):
     """Write a WPS-friendly copy of a layered PPTX next to the original (local only, no credits, no model)."""
-    from web.font_fix import fix_fonts
+    from web.font_fix import default_font, fix_fonts
     project = store.get_project(project_id)
     if not font:
-        font = 'Comic Sans MS' if project['metadata']['subject'] == 'english' else 'Arial Unicode MS'
+        font = default_font(project['metadata']['subject'])
     asset = next((a for a in project['assets'] if a['id'] == asset_id), None)
     if not asset or asset['kind'] != 'result' or asset['ext'] != '.pptx':
         raise ValueError('请选择拆层后的 PPTX')
@@ -648,11 +648,11 @@ def make_server(root: Path, port=8792, canva_client=None, chat_json=None, chat_t
                 client_id = settings.get('client_id', '')
                 if not client_id:
                     raise ValueError('请先在服务连接处配置 Canva Developer 应用')
-                credential = KeychainStore('client:' + client_id).load()
+                credential = secret_store('client:' + client_id, store.root).load()
                 if not credential:
-                    raise ValueError('系统钥匙串中没有该应用凭据，请重新配置')
+                    raise ValueError('这台电脑上没有保存该应用凭据，请重新配置 Canva 应用')
                 server.canva_client = CanvaClient({'client_id': client_id, 'client_secret': credential['secret'],
-                    'redirect_uri': f'http://127.0.0.1:{server.server_port}/oauth/canva/callback'}, KeychainStore('tokens:' + client_id))
+                    'redirect_uri': f'http://127.0.0.1:{server.server_port}/oauth/canva/callback'}, secret_store('tokens:' + client_id, store.root))
             if server.canva_tasks is None:
                 server.canva_tasks = CanvaTasks(store, server.canva_client)
                 server.deck_flow = DeckFlow(store, server.canva_client, server.canva_tasks)
@@ -771,6 +771,9 @@ def make_server(root: Path, port=8792, canva_client=None, chat_json=None, chat_t
                     return self.send(200, {'magic_layers': 'image_to_design_imports' in capabilities.get('capabilities', []), 'capabilities': capabilities.get('capabilities', [])})
                 if path == '/api/subjects':
                     return self.send(200, {'subjects': list_subjects()})
+                if path == '/api/fonts':
+                    from web.font_fix import available_fonts, default_font
+                    return self.send(200, {'fonts': available_fonts(), 'english': default_font('english'), 'chinese': default_font('')})
                 if len(parts) == 5 and parts[:2] == ['api', 'projects'] and parts[3] == 'textbook-upload':
                     return self.send(200, server.large_textbooks.status(parts[2], parts[4]))
                 if path == '/api/projects':
@@ -840,7 +843,7 @@ def make_server(root: Path, port=8792, canva_client=None, chat_json=None, chat_t
                     if not isinstance(client_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{4,128}', client_id) or not isinstance(secret, str) or not 8 <= len(secret) <= 1024 or any(c in secret for c in '\r\n\x00'):
                         raise ValueError('配置不合法')
                     with server.connection_lock:
-                        KeychainStore('client:' + client_id).save({'secret': secret})
+                        secret_store('client:' + client_id, store.root).save({'secret': secret})
                         target = store.root / 'canva_client.json'
                         target.write_text(json.dumps({'client_id': client_id}))
                         target.chmod(0o600)
@@ -1005,7 +1008,7 @@ def make_server(root: Path, port=8792, canva_client=None, chat_json=None, chat_t
             except CanvaError as exc:
                 return self.send(502, {'error': str(exc), 'code': exc.code})
             except RuntimeError:
-                return self.send(503, {'error': '系统钥匙串不可用，凭据未保存。请检查系统授权。'})
+                return self.send(503, {'error': SECRET_STORE_ERROR})
 
     server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     server.store = store

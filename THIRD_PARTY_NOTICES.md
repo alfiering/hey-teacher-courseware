@@ -2,7 +2,7 @@
 
 本项目的源码不内嵌下面的 Python 库：它们由 `安装依赖.command` 或 `pip install -r requirements-community.txt` 从 PyPI 安装，各自遵循自己的许可证。列出的许可信息来自各库发布的元数据，以各库官方发布为准。
 
-## 直接依赖（requirements-community.txt）
+## 直接依赖（requirements-community.txt、requirements-ocr.txt）
 
 | 组件 | 许可证 | 用途 |
 | --- | --- | --- |

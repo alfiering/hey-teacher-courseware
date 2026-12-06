@@ -22,6 +22,15 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Image, Spacer
 # 字体嵌入 PDF**（字体是 n/a 引用）。本机有 Adobe 亚洲语言包能显示、pymupdf 有内置 CID 映射能
 # 提取，但 NotebookLM 云端没有这个字体，读文字层就是乱码。改成「能嵌入的 TTF」中文字体，
 # 字体随 PDF 嵌入，任何环境（含 NotebookLM）都能正确读出中文。
+def _windows_fonts():
+    """Windows 自带的中文字体（TrueType 轮廓，可嵌入）。非 Windows 返回空。"""
+    import sys
+    if sys.platform != "win32":
+        return []
+    from common.platform_paths import find_font
+    return [p for p in (find_font(n) for n in ("msyh.ttc", "simhei.ttf", "simsun.ttc")) if p]
+
+
 _FONT = "STSong-Light"          # 兜底 CID 字体名，会被 _ensure_font 替换为可嵌入的 TTF 注册名
 _EMBED_FONT_NAME = "SourceHanEmbed"
 _FONT_DIR = Path(__file__).resolve().parent / "fonts"       # 项目内置字体目录（随代码部署到线上）
@@ -30,6 +39,7 @@ _EMBED_FONT_CANDIDATES = [
     ("/System/Library/Fonts/STHeiti Medium.ttc", 0),        # macOS 华文黑体（仅本机）
     ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),      # 冬青黑体（仅本机）
     ("/System/Library/Fonts/Supplemental/Songti.ttc", 0),   # 宋体（仅本机）
+    *((str(p), 0) for p in _windows_fonts()),               # Windows 微软雅黑 / 黑体 / 宋体
 ]
 _IMG_MAX_W = 540.0   # 图片限宽（pt），A4 宽 595 减去左右边距
 _IMG_MAX_H = 640.0   # 图片限高（pt），留出标题空间

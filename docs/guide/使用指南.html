@@ -40,7 +40,7 @@ code{font:9.4pt "SF Mono",Menlo,monospace;background:#f3f4f6;padding:0 4px;borde
 <li>新建一节课</li><li>全自动：一键做完整节课</li><li>停站了怎么办</li><li>拿到课件</li>
 <li>手动模式</li><li>第一次连接 Gemini Notebook</li><li>连接 Canva（可选）</li><li>资料管理与备份</li>
 <li>常见问题</li><li>隐私与费用</li><li>问题反馈</li></ol>
-<div class="meta">v1.0 · 2026 年 11 月 · 只支持 Mac 电脑<br>开源版，代码按 AGPL-3.0 许可发布。功能和界面还会调整，遇到和指南不一致的地方，欢迎反馈。</div>
+<div class="meta">v1.1 · 2026 年 12 月 · 本指南以 Mac 为例，Windows 的安装见《Windows安装说明.pdf》，其余操作相同<br>开源版，代码按 AGPL-3.0 许可发布。功能和界面还会调整，遇到和指南不一致的地方，欢迎反馈。</div>
 </section>
 
 <section>
@@ -48,7 +48,7 @@ code{font:9.4pt "SF Mono",Menlo,monospace;background:#f3f4f6;padding:0 4px;borde
 <p>课件超级工作台把一节课的备课串成一条线：<b>教材页 → 教案 → 逐页提示词 → Gemini Notebook 生成课件 → Canva 拆成可编辑图层 → 一份能改的 PPTX</b>。它最想解决的问题是：AI 做出来的课件每一页都是图片，一个字都改不了。</p>
 <h3>适合谁</h3>
 <ul>
-<li>用 Mac 备课、想把教材快速变成可编辑课件的老师。</li>
+<li>用 Mac 或 Windows 电脑备课、想把教材快速变成可编辑课件的老师。</li>
 <li>愿意自己准备 DeepSeek、Gemini Notebook（以及可选的 Canva）账号。</li>
 <li>遇到问题愿意反馈，帮它变得更好（第 15 节有反馈表）。</li>
 </ul>
@@ -102,7 +102,7 @@ code{font:9.4pt "SF Mono",Menlo,monospace;background:#f3f4f6;padding:0 4px;borde
 <h3>第 3 步　双击「安装依赖.command」</h3>
 <p>会弹出一个黑色的「终端」窗口，自动完成下面这些事，你只需要看着：</p>
 <ol>
-<li><b>检查 Python。</b>如果提示「没有找到 Python 3.11 或更新版本」，它会打开 Python 官网下载页：下载 <b>macOS 64-bit universal2 installer</b>，双击 .pkg 一路点「继续」装完，再回来双击一次「安装依赖.command」。</li>
+<li><b>检查 Python。</b>如果提示「没有找到 Python 3.11 或更新版本」，它会打开 Python 官网下载页：下载 <b>3.12 版的 macOS 64-bit universal2 installer</b>，双击 .pkg 一路点「继续」装完，再回来双击一次「安装依赖.command」。</li>
 <li><b>下载依赖。</b>约 200 MB，先用国内镜像，失败会自动换官方源。网速慢时要 10–20 分钟，窗口里的字一直在动就是在下载。</li>
 <li><b>检查 Chrome 和 LibreOffice。</b>显示「△ 没找到」只是提醒，不影响安装。</li>
 <li><b>填写 DeepSeek key。</b>按提示粘贴（屏幕上不会显示字符，这是正常的），粘好按回车。暂时没有可以直接回车跳过，以后双击「设置DeepSeek密钥.command」再填。</li>

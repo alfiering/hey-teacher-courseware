@@ -154,7 +154,10 @@ def _rapidocr_text(path: Path) -> str | None:
 
 
 def _vision_ocr_text(path: Path) -> str | None:
-    """macOS Vision OCR（本地兜底）。失败返回 None。"""
+    """macOS Vision OCR（本地兜底）。失败或不是 Mac 时返回 None。"""
+    import sys
+    if sys.platform != "darwin":
+        return None
     try:
         bin_ = _ocr_binary()
         r = subprocess.run([bin_, str(path)], capture_output=True, text=True, timeout=120)

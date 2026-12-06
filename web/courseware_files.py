@@ -13,10 +13,10 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 
+from common.platform_paths import soffice_candidates
+
 SOFFICE_CANDIDATES = (
-    '/Applications/LibreOffice.app/Contents/MacOS/soffice',
-    '/opt/homebrew/bin/soffice',
-    '/usr/local/bin/soffice',
+    *soffice_candidates(),
     str(Path.home() / '.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/soffice'),
 )
 

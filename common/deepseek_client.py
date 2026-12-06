@@ -51,9 +51,12 @@ def api_key() -> str:
             if k:
                 break
     if not k:
+        import sys
+        setter, starter = (("Windows-设置DeepSeek密钥.bat", "Windows-启动工作台.bat") if sys.platform == "win32"
+                           else ("设置DeepSeek密钥.command", "启动工作台.command"))
         raise DeepSeekError(
-            "还没有设置 DeepSeek API key。请双击工作台文件夹里的「设置DeepSeek密钥.command」填写，"
-            "然后关掉工作台窗口、重新双击「启动工作台.command」。"
+            f"还没有设置 DeepSeek API key。请双击工作台文件夹里的「{setter}」填写，"
+            f"然后关掉工作台窗口、重新双击「{starter}」。"
         )
     return k
 

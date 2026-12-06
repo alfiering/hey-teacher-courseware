@@ -19,18 +19,43 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.util import Emu
 
+from common.platform_paths import find_font
+
 A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
-FONT_DIR = Path('/System/Library/Fonts/Supplemental')
-SYSTEM_FONT_DIR = Path('/System/Library/Fonts')
 FONTS = {
-    # name shown in the PPTX: (regular file, bold file)
-    'Comic Sans MS': (FONT_DIR / 'Comic Sans MS.ttf', FONT_DIR / 'Comic Sans MS Bold.ttf'),
-    'Arial Rounded MT Bold': (FONT_DIR / 'Arial Rounded Bold.ttf', FONT_DIR / 'Arial Rounded Bold.ttf'),
-    'Arial': (FONT_DIR / 'Arial.ttf', FONT_DIR / 'Arial Bold.ttf'),
-    # Both fonts contain CJK glyphs; Comic Sans and Arial do not reliably do so.
-    'Arial Unicode MS': (FONT_DIR / 'Arial Unicode.ttf', FONT_DIR / 'Arial Unicode.ttf'),
-    'Hiragino Sans GB': (SYSTEM_FONT_DIR / 'Hiragino Sans GB.ttc', SYSTEM_FONT_DIR / 'Hiragino Sans GB.ttc'),
+    # name shown in the PPTX: (regular file names, bold file names). Mac names first, then Windows names.
+    'Comic Sans MS': (('Comic Sans MS.ttf', 'comic.ttf'), ('Comic Sans MS Bold.ttf', 'comicbd.ttf')),
+    'Arial Rounded MT Bold': (('Arial Rounded Bold.ttf', 'ARLRDBD.TTF'), ()),
+    'Arial': (('Arial.ttf', 'arial.ttf'), ('Arial Bold.ttf', 'arialbd.ttf')),
+    # These contain CJK glyphs; Comic Sans and Arial do not reliably do so.
+    'Arial Unicode MS': (('Arial Unicode.ttf', 'ARIALUNI.TTF'), ()),
+    'Hiragino Sans GB': (('Hiragino Sans GB.ttc',), ()),
+    'Microsoft YaHei': (('msyh.ttc',), ('msyhbd.ttc',)),  # on every Chinese Windows
 }
+CJK_PREFERENCE = ('Arial Unicode MS', 'Microsoft YaHei', 'Hiragino Sans GB')
+
+
+def font_files(font):
+    """(regular, bold) installed files for a font name; bold falls back to regular. None when not installed."""
+    regular_names, bold_names = FONTS[font]
+    regular = find_font(*regular_names)
+    if regular is None:
+        return None
+    return regular, find_font(*bold_names) or regular
+
+
+def available_fonts():
+    return [name for name in FONTS if font_files(name)]
+
+
+def default_font(subject):
+    """Comic Sans for English; otherwise the first installed font that has Chinese characters."""
+    installed = available_fonts()
+    wanted = ('Comic Sans MS',) if subject == 'english' else CJK_PREFERENCE
+    for name in (*wanted, *CJK_PREFERENCE):
+        if name in installed:
+            return name
+    return installed[0] if installed else 'Comic Sans MS'
 # OCR of the watermark varies: 'Gemini Notebook', '@ Geminis Notebook', '@ Gemin’s Notebook', '@ Gennis Notebook'
 WATERMARK = re.compile(r'^\W*g[a-z’\']{2,8}\s*notebook\W*$', re.I)
 MIN_SCALE = 0.55
@@ -40,10 +65,11 @@ FIT = 0.94  # leave room for renderer differences (kerning, hinting)
 
 class _Measure:
     def __init__(self, font):
-        regular, bold = FONTS[font]
-        if not regular.is_file():
-            raise ValueError(f'本机没有字体 {font}')
-        self.fonts = {False: ImageFont.truetype(str(regular), 100), True: ImageFont.truetype(str(bold if bold.is_file() else regular), 100)}
+        files = font_files(font)
+        if files is None:
+            raise ValueError(f'这台电脑没有字体 {font}，请换一种字体')
+        regular, bold = files
+        self.fonts = {False: ImageFont.truetype(str(regular), 100), True: ImageFont.truetype(str(bold), 100)}
 
     def width(self, text, size_pt, bold):
         return self.fonts[bool(bold)].getlength(text) * size_pt / 100

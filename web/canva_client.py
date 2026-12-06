@@ -5,6 +5,7 @@ import base64
 import ctypes
 import hashlib
 import json
+import os
 import re
 import secrets
 import sys
@@ -112,6 +113,75 @@ class KeychainStore:
                     raise RuntimeError('无法移除本地授权')
             finally:
                 cf.CFRelease(item)
+
+
+class _Blob(ctypes.Structure):
+    _fields_ = [('cbData', ctypes.c_uint32), ('pbData', ctypes.c_void_p)]
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes:
+    """Windows DPAPI: only this Windows user on this computer can decrypt what it encrypts."""
+    crypt32, kernel32 = ctypes.WinDLL('crypt32'), ctypes.WinDLL('kernel32')
+    blob_p = ctypes.POINTER(_Blob)
+    fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    fn.argtypes = [blob_p, ctypes.c_void_p, blob_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, blob_p]
+    fn.restype = ctypes.c_int
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    source = ctypes.create_string_buffer(data, len(data))
+    entropy = ctypes.create_string_buffer(DpapiStore.ENTROPY, len(DpapiStore.ENTROPY))
+    blob_in = _Blob(len(data), ctypes.cast(source, ctypes.c_void_p))
+    blob_entropy = _Blob(len(DpapiStore.ENTROPY), ctypes.cast(entropy, ctypes.c_void_p))
+    blob_out = _Blob()
+    # 0x1 = CRYPTPROTECT_UI_FORBIDDEN: never pop up a dialog from the server.
+    if not fn(ctypes.byref(blob_in), None, ctypes.byref(blob_entropy), None, None, 0x1, ctypes.byref(blob_out)):
+        raise RuntimeError('Windows 无法加密或解密 Canva 凭据')
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        kernel32.LocalFree(blob_out.pbData)
+
+
+class DpapiStore:
+    """Windows counterpart of KeychainStore: a file in the data folder, encrypted for this Windows user.
+
+    The file is useless if copied to another computer or read by another Windows account.
+    """
+    ENTROPY = b'HEY_TEACHER_Local_Canva'
+
+    def __init__(self, account, root, protect=lambda d: _dpapi(d, True), unprotect=lambda d: _dpapi(d, False)):
+        name = hashlib.sha256(account.encode()).hexdigest()[:32]
+        self.path = Path(root) / 'secrets' / f'{name}.dpapi'
+        self.protect, self.unprotect = protect, unprotect
+
+    def load(self):
+        try:
+            data = self.path.read_bytes()
+        except FileNotFoundError:
+            return None
+        return json.loads(self.unprotect(data))
+
+    def save(self, value):
+        payload = self.protect(json.dumps(value).encode())
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix('.tmp')
+        tmp.write_bytes(payload)
+        os.replace(tmp, self.path)
+
+    def delete(self):
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def secret_store(account, root):
+    """Mac: system keychain. Windows: DPAPI-encrypted file under `root`."""
+    return DpapiStore(account, root) if sys.platform == 'win32' else KeychainStore(account)
+
+
+SECRET_STORE_ERROR = ('Windows 无法加密保存 Canva 凭据，凭据未保存。请重新打开工作台后再试。' if sys.platform == 'win32'
+                      else '系统钥匙串不可用，凭据未保存。请检查系统授权。')
 
 
 class CanvaClient:

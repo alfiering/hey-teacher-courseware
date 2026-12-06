@@ -16,12 +16,13 @@ if [ "$(uname -s)" != "Darwin" ]; then
   pause_and_exit 1
 fi
 
-# 1. 找一个 3.11 或更新的 Python（Mac 自带的 python3 通常是 3.9，不能用）
+# 1. 找一个 3.11 或更新的 Python（Mac 自带的 python3 通常是 3.9，不能用）。
+#    优先 3.12：较老的 Intel Mac 上，3.13 以后的版本缺少部分现成安装包。
 PY=""
-for candidate in python3.13 python3.12 python3.11 \
-    /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 \
+for candidate in python3.12 python3.11 python3.13 \
     /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 \
     /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 \
+    /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 \
     /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
   if command -v "$candidate" >/dev/null 2>&1 &&
       "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
@@ -33,7 +34,7 @@ if [ -z "$PY" ]; then
   echo "✗ 没有找到 Python 3.11 或更新版本。"
   echo
   echo "  请这样做："
-  echo "  1. 在马上打开的网页里，下载「macOS 64-bit universal2 installer」（3.12 或 3.13 都可以）"
+  echo "  1. 在马上打开的网页里，下载「macOS 64-bit universal2 installer」（请选 3.12 版本）"
   echo "  2. 双击下载好的 .pkg，一路点「继续」装完"
   echo "  3. 回到这里，再双击一次「安装依赖.command」"
   open "https://www.python.org/downloads/macos/"
@@ -50,25 +51,43 @@ if [ ! -x .venv/bin/python ]; then
   fi
 fi
 
-# 3. 安装依赖：先用国内的清华镜像（快），失败再用官方源
+# 3. 安装依赖：先用国内的清华镜像（快），失败再用官方源。
+#    只装现成的安装包（--only-binary）：最新版没有适合这台 Mac 的安装包时，pip 自动选能用的旧版本，
+#    不会在这台电脑上从源码编译（编译要下载国外的大文件，常常超时失败）。
 echo "… 正在下载并安装依赖（约 200 MB，第一次大约 5–20 分钟，取决于网速）"
-install_deps() {
-  .venv/bin/python -m pip install --disable-pip-version-check --progress-bar on --timeout 60 "$@" -r requirements-community.txt
+install_from() {
+  local file="$1"; shift
+  .venv/bin/python -m pip install --disable-pip-version-check --progress-bar on --timeout 60 --only-binary=:all: "$@" -r "$file"
 }
-if ! install_deps -i https://pypi.tuna.tsinghua.edu.cn/simple; then
-  echo
-  echo "… 镜像下载失败，改用官方源重试"
-  if ! install_deps; then
+install_deps() {
+  install_from "$1" -i https://pypi.tuna.tsinghua.edu.cn/simple || {
     echo
-    echo "✗ 依赖安装失败。请检查网络后再双击一次；还不行就把这个窗口截图发给作者。"
-    pause_and_exit 1
-  fi
+    echo "… 镜像下载失败，改用官方源重试"
+    install_from "$1"
+  }
+}
+.venv/bin/python -m pip install --disable-pip-version-check --quiet --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple >/dev/null 2>&1 || true
+if ! install_deps requirements-community.txt; then
+  echo
+  echo "✗ 依赖安装失败。请检查网络后再双击一次；还不行就把这个窗口截图发给作者，"
+  echo "  并告诉作者电脑型号和 macOS 版本（左上角苹果菜单 →「关于本机」）。"
+  pause_and_exit 1
 fi
 if ! .venv/bin/python -c 'import pymupdf, docx, pptx, PIL, reportlab, playwright' >/dev/null 2>&1; then
   echo "✗ 依赖装完但无法加载。请把这个窗口截图发给作者。"
   pause_and_exit 1
 fi
 echo "✓ 依赖已安装"
+
+# 3b. 可选：教材照片文字识别。较老的 Mac 可能没有它需要的安装包，装不上也不影响使用。
+ocr_ok() { .venv/bin/python -c 'from rapidocr_onnxruntime import RapidOCR' >/dev/null 2>&1; }
+echo "… 正在安装教材照片文字识别（可选，约 100 MB）"
+if install_deps requirements-ocr.txt >/dev/null 2>&1 && { ocr_ok || { install_from requirements-ocr.txt -i https://pypi.tuna.tsinghua.edu.cn/simple "numpy<2" >/dev/null 2>&1 && ocr_ok; }; }; then
+  echo "✓ 照片文字识别已安装"
+else
+  echo "△ 这台 Mac 装不上照片文字识别，工作台照常使用。教材请尽量用文字版 PDF 或 Word；"
+  echo "  照片教材仍会交给 Notebook，只是工作台读不出照片里的字。"
+fi
 
 # 4. 检查另外两个软件（不影响启动，缺了只是部分功能用不了）
 echo

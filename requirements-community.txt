@@ -1,7 +1,7 @@
+# 工作台必需的依赖。安装脚本只安装现成的安装包（--only-binary），不在老师电脑上编译。
 reportlab
 pymupdf
 python-docx
-rapidocr-onnxruntime==1.2.3
 Pillow
 python-pptx
 playwright

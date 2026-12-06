@@ -14,9 +14,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+from common.platform_paths import find_chrome
+
 CDP = 'http://127.0.0.1:9333'
 HOME = 'https://notebook.google.com/'
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+CHROME = find_chrome()  # '' when Chrome is not installed
 GENERATE_TIMEOUT = 25 * 60
 SOURCE_TIMEOUT = 4 * 60
 
@@ -27,8 +29,8 @@ class NotebookError(Exception):
 
 def _launch(profile: Path):
     """Start the dedicated Chrome; if it is already running, this hands it a new window and exits."""
-    if not Path(CHROME).exists():
-        raise NotebookError('没有找到 Google Chrome，无法自动操作 Notebook')
+    if not CHROME or not Path(CHROME).exists():
+        raise NotebookError('没有找到 Google Chrome，无法自动操作 Notebook。请先安装 Chrome：https://www.google.com/chrome/')
     profile.mkdir(parents=True, exist_ok=True)
     subprocess.Popen([CHROME, f'--user-data-dir={profile}', '--remote-debugging-port=9333',
                       '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', HOME],
