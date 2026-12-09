@@ -73,8 +73,10 @@ if ! install_deps requirements-community.txt; then
   echo "  并告诉作者电脑型号和 macOS 版本（左上角苹果菜单 →「关于本机」）。"
   pause_and_exit 1
 fi
-if ! .venv/bin/python -c 'import pymupdf, docx, pptx, PIL, reportlab, playwright' >/dev/null 2>&1; then
-  echo "✗ 依赖装完但无法加载。请把这个窗口截图发给作者。"
+if ! import_out="$(.venv/bin/python -c 'import pymupdf, docx, pptx, PIL, reportlab, playwright' 2>&1)"; then
+  echo "✗ 依赖装完但无法加载。原因："
+  echo "  $(printf '%s\n' "$import_out" | grep -i 'error' | tail -n 1)"
+  echo "  请把这个窗口截图发给作者。"
   pause_and_exit 1
 fi
 echo "✓ 依赖已安装"

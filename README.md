@@ -70,6 +70,7 @@ $env:PYTHONUTF8 = '1'; .venv\Scripts\python -X utf8 web\local_server.py 8792
 
 ## 更新记录
 
+- **v1.1.1**：修复部分 Windows 电脑「依赖装完但无法加载」：缺少微软 VC++ 运行库时安装脚本自动从微软官网安装；安装失败时直接显示原因；PyMuPDF 固定在 1.x，少装约 100 MB 用不到的组件。
 - **v1.1.0**：新增 Windows 版（试用）；修复 Intel 芯片 Mac 安装依赖失败（不再在本机编译 PyMuPDF）；照片文字识别改为可选安装；Canva 凭据在 Windows 上加密保存。
 - **v1.0.0**：首次开源发布。
 

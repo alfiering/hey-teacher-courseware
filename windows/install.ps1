@@ -71,6 +71,40 @@ if (-not (Test-Path -LiteralPath $VenvPy)) {
     }
 }
 
+# 2b. 微软 VC++ 运行库：读 PDF 的 PyMuPDF 和照片文字识别都要用到其中的 msvcp140.dll。
+#     很多电脑已经装过（别的软件会顺带安装），新电脑或刚重装的系统可能没有。
+$VcUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+function Test-VcRuntime {
+    $sys = Join-Path $env:WINDIR 'System32'
+    return (Test-Path -LiteralPath (Join-Path $sys 'msvcp140.dll')) -and (Test-Path -LiteralPath (Join-Path $sys 'vcruntime140_1.dll'))
+}
+if (Test-VcRuntime) {
+    Say-Ok '微软 VC++ 运行库已安装'
+} else {
+    Write-Host '… 这台电脑缺少微软 VC++ 运行库，正在从微软官网下载安装（约 25 MB）'
+    $VcExe = Join-Path $env:TEMP 'vc_redist.x64.exe'
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $OldProgress = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'   # 显示进度会让下载慢很多倍
+        try { Invoke-WebRequest -Uri $VcUrl -OutFile $VcExe -UseBasicParsing } finally { $ProgressPreference = $OldProgress }
+        # 只运行微软签名的安装程序
+        $Sig = Get-AuthenticodeSignature -FilePath $VcExe
+        if ($Sig.Status -ne 'Valid' -or $Sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'not signed by Microsoft' }
+        Write-Host '  弹出「你要允许此应用对你的设备进行更改吗？」时，请点「是」。'
+        Start-Process -FilePath $VcExe -ArgumentList @('/install', '/passive', '/norestart') -Wait | Out-Null
+    } catch {}
+    Remove-Item -LiteralPath $VcExe -ErrorAction SilentlyContinue
+    if (Test-VcRuntime) {
+        Say-Ok '微软 VC++ 运行库已安装'
+    } else {
+        Say-Fail '没能自动安装微软 VC++ 运行库，工作台需要它才能读 PDF。'
+        Write-Host '  请在马上打开的网页里下载「vc_redist.x64.exe」，双击安装（点「安装」，弹出提示点「是」），'
+        Write-Host '  装好后再双击一次「Windows-安装依赖.bat」。'
+        Start-Process $VcUrl
+        Pause-Exit 1
+    }
+}
+
 # 3. 安装依赖：先用国内的清华镜像（快），失败再用官方源。
 #    只装现成的安装包（--only-binary）：不会在这台电脑上从源码编译（编译常常超时失败）。
 Write-Host '… 正在下载并安装依赖（约 200 MB，第一次大约 5–20 分钟，取决于网速）'
@@ -92,9 +126,18 @@ if (-not (Install-Deps 'requirements-community.txt')) {
     Say-Fail '依赖安装失败。请检查网络后再双击一次；还不行就把这个窗口截图发给作者，并告诉作者 Windows 版本。'
     Pause-Exit 1
 }
-& $VenvPy -c "import pymupdf, docx, pptx, PIL, reportlab, playwright" 2>$null
+$ImportOut = @(& $VenvPy -c "import pymupdf, docx, pptx, PIL, reportlab, playwright" 2>&1 | ForEach-Object { "$_" })
 if ($LASTEXITCODE -ne 0) {
-    Say-Fail '依赖装完但无法加载。请把这个窗口截图发给作者。'
+    $Reason = $ImportOut | Where-Object { $_ -match 'Error' } | Select-Object -Last 1
+    Say-Fail '依赖装完但无法加载。原因：'
+    Write-Host "  $Reason" -ForegroundColor Red
+    if (($ImportOut -join ' ') -match 'DLL') {
+        Write-Host '  这通常是缺少微软 VC++ 运行库。请在马上打开的网页下载「vc_redist.x64.exe」并安装，'
+        Write-Host '  装好后再双击一次「Windows-安装依赖.bat」。还不行请把这个窗口截图发给作者。'
+        Start-Process $VcUrl
+    } else {
+        Write-Host '  请把这个窗口截图发给作者。'
+    }
     Pause-Exit 1
 }
 Say-Ok '依赖已安装'

@@ -1,6 +1,6 @@
 # 工作台必需的依赖。安装脚本只安装现成的安装包（--only-binary），不在老师电脑上编译。
 reportlab
-pymupdf
+pymupdf>=1.24.3,<2   # 2.x 会多装约 100 MB 用不到的 AI 排版组件
 python-docx
 Pillow
 python-pptx

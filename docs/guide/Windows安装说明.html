@@ -48,7 +48,7 @@ b.f{font-weight:600;color:#1d2422;background:#eef3f1;padding:0 4px;border-radius
 <li>没装也没关系：第 3 步会发现并帮你打开下载页。</li></ol></div>
 
 <div class="box"><h2><span class="n">3</span>双击「Windows-安装依赖.bat」</h2>
-<ol><li>会打开一个黑色窗口，自动检查电脑并安装，第一次约 5–20 分钟。</li>
+<ol><li>会打开一个黑色窗口，自动检查电脑并安装，第一次约 5–20 分钟。缺少<b>微软 VC++ 运行库</b>时会自动从微软官网安装，弹出「允许更改」时点<b class="f">是</b>。</li>
 <li>最后会请你粘贴 DeepSeek key：<b>点鼠标右键就是粘贴</b>，屏幕不显示，粘好回车。</li>
 <li>看到「安装完成」就好了。</li></ol></div>
 
@@ -64,6 +64,7 @@ b.f{font-weight:600;color:#1d2422;background:#eef3f1;padding:0 4px;border-radius
 <dl class="qa">
 <dt>装 Python 时忘了勾「Add to PATH」？</dt><dd>一般也能找到。找不到时重新运行 Python 安装程序，选「Modify」补上，或卸载重装。</dd>
 <dt>安装卡住或报错？</dt><dd>脚本先用国内镜像，失败会自动换官方源再试。还不行就检查网络，再双击一次。</dd>
+<dt>提示「依赖装完但无法加载」？</dt><dd>多半是缺少微软 VC++ 运行库：到 aka.ms/vs/17/release/vc_redist.x64.exe 下载安装，再双击一次「Windows-安装依赖.bat」。</dd>
 <dt>想换 DeepSeek key？</dt><dd>双击「Windows-设置DeepSeek密钥.bat」，再重新启动工作台。</dd>
 <dt>提示端口被占用？</dt><dd>先关掉之前的工作台窗口，或重启电脑后再启动。</dd></dl></div>
 
